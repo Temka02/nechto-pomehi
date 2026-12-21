@@ -1,20 +1,15 @@
 const el = id => document.getElementById(id);
 const dataKeys = Object.keys(deck.categories);
 const randomIndex = length => Math.floor(Math.random() * length);
-const pad = n => String(n).padStart(2, '0');
 let enabled = dataKeys.slice();
 let game = startGame(deck.cards,enabled,9,'0');
 let lastAction = -Infinity;
-const sampleIndex = deck.cards.findIndex(c=>c.id === 'b112');
-game = draw(game,'new',()=>Math.max(0,sampleIndex));
+game = draw(game,'new',randomIndex);
 const settings = el('settings');
 
 function paint(){
   const c = game.active, ended = !game.left.length;
-  el('turnNumber').textContent = 'Задание ' + pad(game.interval);
-  el('remaining').textContent = 'Осталось ' + game.left.length;
   el('topic').textContent = deck.categories[c.category];
-  el('specId').textContent = '№ ' + c.id.slice(1);
   el('cardTitle').textContent = c.title;
   el('instruction').textContent = c.text;
   el('who').textContent = participantLabel(c);
@@ -22,7 +17,7 @@ function paint(){
   el('duration').textContent = durations[c.duration];
   el('reroll').disabled = ended;
   el('nextText').textContent = ended ? 'Новая партия' : 'Новая карта';
-  el('advice').textContent = ended ? 'Все выбранные задания показаны.' : 'Игровые действия можно объявлять как обычно.';
+  el('finished').hidden = !ended;
   el('counter').hidden = !game.goal;
   const ready = game.goal && game.goal === game.turns;
   el('counter').classList.toggle('ready',Boolean(ready));
@@ -36,7 +31,7 @@ const hints = {
   bluff: 'Защититесь доводом обвинителя.',
   acting: 'Вы робот на экзамене по человечности.',
   gesture: 'Сосед озвучивает ваши жесты.',
-  ritual: 'Участники обмена условно стучат по столу.'
+  ritual: 'Передайте карту с тайным сигналом.'
 };
 for (const k of dataKeys) {
   const item=document.createElement('label');
@@ -56,12 +51,13 @@ const checks=[...el('groups').querySelectorAll('input')];
 const selected=()=>checks.filter(t=>t.checked).map(t=>t.value);
 function previewChoice(){
   const topics=selected();
-  el('toggle').textContent=topics.length===dataKeys.length?'Убрать все':'Выбрать все';
+  el('playerRow').hidden = el('freq').value !== 'round';
   const count=deck.cards.filter(c=>topics.includes(c.category)).length;
-  el('start').textContent=count ? 'Начать партию · '+count : 'Выберите хотя бы одну тему';
+  el('start').textContent=count ? 'Новая партия · '+count+' карт' : 'Выберите хотя бы одну тему';
   el('start').disabled=!count;
 }
 function openSettings(){
+  el('savedStatus').textContent = 'Осталось карт в этой партии — '+game.left.length+'. Настройки применятся в следующей.';
   el('players').value=String(game.size);
   el('freq').value=game.frequency;
   checks.forEach(t=>{ t.checked=enabled.includes(t.value); });
@@ -69,15 +65,9 @@ function openSettings(){
   settings.showModal();
   settings.querySelector('.dialogContent').scrollTop=0;
 }
-el('toggle').onclick=()=>{
-  const target=selected().length!==dataKeys.length;
-  checks.forEach(t=>{t.checked=target;});
-  previewChoice();
-};
 el('groups').onchange=previewChoice;
+el('freq').onchange=previewChoice;
 el('topicsButton').onclick=openSettings;
-el('restart').onclick=openSettings;
-el('infoButton').onclick=()=>el('guide').showModal();
 for(const dlg of document.querySelectorAll('dialog')){
   dlg.querySelector('.close').onclick=()=>dlg.close();
   dlg.addEventListener('click',event=>{
@@ -92,7 +82,7 @@ el('start').onclick=()=>{
   game=draw(startGame(deck.cards,enabled,Number(el('players').value),el('freq').value),'new',randomIndex);
   settings.close();paint();
   window.scrollTo(0,0);
-  lastAction=performance.now() - 400;
+  lastAction=-Infinity;
 };
 function change(action) {
   const now=performance.now();
