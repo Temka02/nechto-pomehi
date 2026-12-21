@@ -34,7 +34,8 @@ h1{font-size:clamp(38px,4.12vw,56px);font-weight:700;letter-spacing:-.053em;line
 .tags>span{font-size:15px;line-height:1.2;gap:8px}
 .tags svg{width:18px;height:18px}
 .actions{margin-top:32px;padding-top:24px;border-top:1px solid var(--stroke)}
-.buttons{display:grid;grid-template-columns: minmax(110px, .75fr) 1.4fr;gap:12px}
+.buttons{display:grid;grid-template-columns: minmax(146px, 1fr) 1.35fr;gap:12px}
+.buttons button{padding-inline:10px;white-space:nowrap}
 .buttons button,.dialogFoot button{min-height:58px;font-size:17px;font-weight:650;letter-spacing:-.02em}
 #reroll,#back,#advance{border-color:#475053;background:#1a2022}
 .hot{background:var(--accent);border-color:#ff6a5a;color:#150a08}
@@ -94,7 +95,7 @@ select{font-size:16px;padding:8px;color:#f5f4ed;background:#212729;border:1px so
  .tags>span{font-size:13px;gap:6px}
  .tags svg{width:16px;height:16px}
  .actions{margin-top:20px;padding-top:17px}
- .buttons{gap:9px;grid-template-columns:minmax(99px,.85fr) 1.5fr}
+ .buttons{gap:9px;grid-template-columns:minmax(126px,1fr) 1.3fr}
  .buttons button{min-height:52px;font-size:16px;padding:0 8px;gap:7px}
  main{padding-block:18px max(22px,env(safe-area-inset-bottom))}
  #counter{font-size:14px}
@@ -113,11 +114,15 @@ select{font-size:16px;padding:8px;color:#f5f4ed;background:#212729;border:1px so
  .tags{margin-top:13px}
  .actions{margin-top:14px;padding-top:14px}
 }
+@media(max-width:381px){
+ #reroll .ic{display:none}
+ .buttons{grid-template-columns:minmax(104px,1fr) 1.33fr}
+}
 @media(max-width:360px){
  .brand{gap:6px;letter-spacing:-.05em}.logo{width:24px}
  .buttons button{font-size:14px;gap:5px}
- .buttons{grid-template-columns:92px 1fr}
- .buttons .ic{width:17px}
+ .buttons{grid-template-columns:minmax(104px,1fr) 1.28fr}
+ .buttons .ic{display:none}
  .tags{column-gap:11px}.tags>span{font-size:12px}
  .body{padding:15px}
 }

@@ -1,11 +1,20 @@
 // Проверка данных и модель выдачи для обсуждения. Интерфейс и облако здесь не участвуют.
 import { readFileSync } from 'node:fs';
 import { strict as assert } from 'node:assert';
+import { cardCount, durations, participantLabel } from '../preview/labels.mjs';
 import { startGame, draw, changeTurn } from '../preview/draw.mjs';
 
 const deck = JSON.parse(readFileSync(new URL('../content/base.ru.json', import.meta.url), 'utf8'));
 const {cards, categories} = deck;
 const keys = Object.keys(categories);
+const ui = readFileSync(new URL('../preview/layout.html', import.meta.url), 'utf8');
+assert.ok(ui.includes('lang="ru"'));
+assert.ok(ui.includes('>Заменить</button>'));
+assert.ok(!ui.includes('Reroll'));
+for (const name of Object.values(categories)) assert.doesNotMatch(name, /[A-Za-z]/);
+for (const [n, label] of [[0,'карт'],[1,'карта'],[2,'карты'],[5,'карт'],[11,'карт'],[21,'карта'],[112,'карт'],[124,'карты'],[180,'карт']]) {
+  assert.equal(cardCount(n), n+' '+label);
+}
 assert.equal(deck.schemaVersion, 2);
 assert.equal(deck.minPlayers, 7);
 assert.equal(deck.maxPlayers, 12);
@@ -17,6 +26,10 @@ for (const field of ['id', 'text', 'title']) {
   assert.ok(unique(cards.map(c => normalize(c[field]))), 'Повтор поля ' + field);
 }
 for (const card of cards) {
+  for (const ru of [card.title, card.text, durations[card.duration], participantLabel(card)]) {
+    assert.match(ru, /[А-Яа-яЁё]/u);
+    assert.doesNotMatch(ru, /[A-Za-z]/, card.id);
+  }
   assert.match(card.id, /^b[0-9]{3,}$/);
   assert.ok(keys.includes(card.category), card.id);
   assert.ok(['all','pair','solo'].includes(card.participants), card.id);

@@ -41,7 +41,8 @@ h1{font-size:clamp(38px,4.12vw,56px);font-weight:700;letter-spacing:-.053em;line
 .tags>span{font-size:15px;line-height:1.2;gap:8px}
 .tags svg{width:18px;height:18px}
 .actions{margin-top:32px;padding-top:24px;border-top:1px solid var(--stroke)}
-.buttons{display:grid;grid-template-columns: minmax(110px, .75fr) 1.4fr;gap:12px}
+.buttons{display:grid;grid-template-columns: minmax(146px, 1fr) 1.35fr;gap:12px}
+.buttons button{padding-inline:10px;white-space:nowrap}
 .buttons button,.dialogFoot button{min-height:58px;font-size:17px;font-weight:650;letter-spacing:-.02em}
 #reroll,#back,#advance{border-color:#475053;background:#1a2022}
 .hot{background:var(--accent);border-color:#ff6a5a;color:#150a08}
@@ -101,7 +102,7 @@ select{font-size:16px;padding:8px;color:#f5f4ed;background:#212729;border:1px so
  .tags>span{font-size:13px;gap:6px}
  .tags svg{width:16px;height:16px}
  .actions{margin-top:20px;padding-top:17px}
- .buttons{gap:9px;grid-template-columns:minmax(99px,.85fr) 1.5fr}
+ .buttons{gap:9px;grid-template-columns:minmax(126px,1fr) 1.3fr}
  .buttons button{min-height:52px;font-size:16px;padding:0 8px;gap:7px}
  main{padding-block:18px max(22px,env(safe-area-inset-bottom))}
  #counter{font-size:14px}
@@ -120,11 +121,15 @@ select{font-size:16px;padding:8px;color:#f5f4ed;background:#212729;border:1px so
  .tags{margin-top:13px}
  .actions{margin-top:14px;padding-top:14px}
 }
+@media(max-width:381px){
+ #reroll .ic{display:none}
+ .buttons{grid-template-columns:minmax(104px,1fr) 1.33fr}
+}
 @media(max-width:360px){
  .brand{gap:6px;letter-spacing:-.05em}.logo{width:24px}
  .buttons button{font-size:14px;gap:5px}
- .buttons{grid-template-columns:92px 1fr}
- .buttons .ic{width:17px}
+ .buttons{grid-template-columns:minmax(104px,1fr) 1.28fr}
+ .buttons .ic{display:none}
  .tags{column-gap:11px}.tags>span{font-size:12px}
  .body{padding:15px}
 }
@@ -156,7 +161,7 @@ select{font-size:16px;padding:8px;color:#f5f4ed;background:#212729;border:1px so
 </svg>
 <header><div class="shell head">
  <div class="brand"><svg class="logo" viewBox="0 0 42 38" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><path d="M1 19h8l4-9 5 22 6-27 5 21 4-7h8"/><path d="M1 8V2h7M34 36h7v-6" stroke-width="2"/></svg><span>Нечто. <b>Помехи</b></span></div>
- <button id="topicsButton" aria-label="Настроить колоду"><svg class="ic"><use href="#sliders"/></svg>Колода</button>
+ <button id="topicsButton" aria-label="Колода и настройки партии"><svg class="ic"><use href="#sliders"/></svg>Колода</button>
 </div></header>
 <main class="shell">
 <div class="board">
@@ -182,9 +187,9 @@ select{font-size:16px;padding:8px;color:#f5f4ed;background:#212729;border:1px so
    <div class="tags"><span><svg class="ic"><use href="#people" id="whoIcon"/></svg><span id="who"></span></span><span><svg class="ic"><use href="#time"/></svg><span id="duration"></span></span></div>
   </div>
   <div class="actions">
-   <div id="counter" hidden><span id="counterText"></span><div><button id="back" aria-label="Отменить ход"><svg class="ic"><use href="#minus"/></svg></button><button id="advance">Ход <svg class="ic"><use href="#plus"/></svg></button></div></div>
+   <div id="counter" hidden><span id="counterText"></span><div><button id="back" aria-label="Отменить ход"><svg class="ic"><use href="#minus"/></svg></button><button id="advance" aria-label="Засчитать ход">Ход <svg class="ic"><use href="#plus"/></svg></button></div></div>
    <div id="finished" hidden>Все задания показаны</div>
-   <div class="buttons"><button id="reroll" aria-label="Reroll — заменить задание"><svg class="ic"><use href="#die"/></svg>Reroll</button><button class="hot" id="next"><span id="nextText">Новая карта</span><svg class="ic"><use href="#arrow"/></svg></button></div>
+   <div class="buttons"><button id="reroll" aria-label="Заменить задание"><svg class="ic"><use href="#die"/></svg>Заменить</button><button class="hot" id="next"><span id="nextText">Новая карта</span><svg class="ic"><use href="#arrow"/></svg></button></div>
   </div>
  </div>
  </article>
@@ -205,6 +210,11 @@ const durations = {once: 'Один раз', untilNext: 'До смены карт
 function participantLabel(c) {
   if(c.participants === 'pair') return c.duration === 'untilNext' ? 'По двое' : 'Двое';
   return c.participants === 'solo' ? 'Кто ходит' : 'Все игроки';
+}
+
+function cardCount(count) {
+  const forms = {one: 'карта', few: 'карты', many: 'карт', other: 'карты'};
+  return count + ' ' + forms[new Intl.PluralRules('ru').select(count)];
 }
 
 function startGame(cards, enabled, size, interval) {
@@ -291,11 +301,11 @@ function previewChoice(){
   const topics=selected();
   el('playerRow').hidden = el('freq').value !== 'round';
   const count=deck.cards.filter(c=>topics.includes(c.category)).length;
-  el('start').textContent=count ? 'Новая партия · '+count+' карт' : 'Выберите хотя бы одну тему';
+  el('start').textContent=count ? 'Новая партия · '+cardCount(count) : 'Выберите хотя бы одну тему';
   el('start').disabled=!count;
 }
 function openSettings(){
-  el('savedStatus').textContent = 'Осталось карт в этой партии — '+game.left.length+'. Настройки применятся в следующей.';
+  el('savedStatus').textContent = 'В запасе '+cardCount(game.left.length)+'. Настройки применятся в новой партии.';
   el('players').value=String(game.size);
   el('freq').value=game.frequency;
   checks.forEach(t=>{ t.checked=enabled.includes(t.value); });

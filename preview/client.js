@@ -53,11 +53,11 @@ function previewChoice(){
   const topics=selected();
   el('playerRow').hidden = el('freq').value !== 'round';
   const count=deck.cards.filter(c=>topics.includes(c.category)).length;
-  el('start').textContent=count ? 'Новая партия · '+count+' карт' : 'Выберите хотя бы одну тему';
+  el('start').textContent=count ? 'Новая партия · '+cardCount(count) : 'Выберите хотя бы одну тему';
   el('start').disabled=!count;
 }
 function openSettings(){
-  el('savedStatus').textContent = 'Осталось карт в этой партии — '+game.left.length+'. Настройки применятся в следующей.';
+  el('savedStatus').textContent = 'В запасе '+cardCount(game.left.length)+'. Настройки применятся в новой партии.';
   el('players').value=String(game.size);
   el('freq').value=game.frequency;
   checks.forEach(t=>{ t.checked=enabled.includes(t.value); });
