@@ -1,0 +1,96 @@
+/* Окраска шкалы, подсветки и названия зависит от темы. */
+[data-theme="channel"] { --ink:#67e5fa; --aura:#04466855 }
+[data-theme="speech"]  { --ink:#ffc365; --aura:#6f390b42 }
+[data-theme="bluff"]   { --ink:#ff796a; --aura:#450e104f }
+[data-theme="acting"]  { --ink:#c2a1ff; --aura:#4a18904f }
+[data-theme="gesture"] { --ink:#65ebb0; --aura:#0455344a }
+[data-theme="ritual"]  { --ink:#ff86bd; --aura:#740c3845 }
+
+/* При низкой рамке оставляем место для кончиков пальцев. */
+@media (max-width:850px) {
+  .board[data-theme="gesture"] .plate img { inset:4%; width:92%; height:92% }
+}
+
+@media (prefers-reduced-motion:no-preference) {
+  /* Шкала неподвижна. Световые эффекты рисуются поверх образца. */
+  [data-theme="channel"] .plate::after,
+  [data-theme="bluff"] .plate::after,
+  [data-theme="acting"] .plate::before,
+  [data-theme="acting"] .plate::after,
+  [data-theme="gesture"] .plate::after {
+    content:"";
+    position:absolute;
+    z-index:1;
+    pointer-events:none;
+  }
+  [data-theme="channel"] .plate::after {
+    inset:40%;
+    background:radial-gradient(circle,#fff 1%,#beffffa8 7%,#00d5ff52 26%,transparent 66%);
+    animation:signal 6.8s ease-in-out infinite;
+  }
+  @keyframes signal {
+    0%,100% { transform:translate(-75%,33%); opacity:0 }
+    19%,76% { opacity:.9 }
+    38%,52% { transform:translate(75%,-33%); opacity:0 }
+  }
+
+  [data-theme="speech"] .plate img {
+    animation:voice 6.4s ease-in-out infinite;
+  }
+  @keyframes voice {
+    0%,100% { transform:scaleY(1) }
+    23% { transform:scaleY(1.047) }
+    43% { transform:scaleY(.976) }
+    62% { transform:scaleY(1.028) }
+    80% { transform:scaleY(.988) }
+  }
+
+  [data-theme="bluff"] .plate::after {
+    left:33.7%; top:38%; width:26%; height:26%;
+    background:radial-gradient(ellipse,#0c0203da 26%,#160508a6 43%,#ff412c50 52%,transparent 67%);
+    animation:pupil 7.6s ease-in-out infinite;
+  }
+  @keyframes pupil {
+    0%,51%,100% { transform:scale(.87); opacity:.58 }
+    26% { transform:scale(1.15); opacity:.9 }
+    71% { transform:scale(1.04); opacity:.74 }
+  }
+
+  [data-theme="acting"] .plate::before,
+  [data-theme="acting"] .plate::after {
+    width:24%; height:15%; top:38%;
+    background:radial-gradient(ellipse,#f9eeffb0,#a970ff47 35%,transparent 69%);
+    mix-blend-mode:screen;
+    animation:reflection 8s ease-in-out infinite;
+  }
+  [data-theme="acting"] .plate::before { left:21% }
+  [data-theme="acting"] .plate::after { right:21%; animation-delay:-4s }
+  @keyframes reflection {
+    0%,58%,100% { opacity:0; transform:scale(.77) }
+    28% { opacity:.82; transform:scale(1.18) }
+  }
+
+  [data-theme="gesture"] .plate::after {
+    top:44%; height:12%; left:18%; width:64%;
+    background:radial-gradient(ellipse 50% 2% at center,#ddffefc9,transparent),
+               radial-gradient(ellipse 50% 48% at center,#44ffc25c,transparent);
+    mix-blend-mode:screen;
+    animation:scan 8.6s ease-in-out infinite;
+  }
+  @keyframes scan {
+    0% { transform:translateY(244%); opacity:0 }
+    14%,44% { opacity:.84 }
+    61%,100% { transform:translateY(-286%); opacity:0 }
+  }
+
+  [data-theme="ritual"] .plate img {
+    animation:knot 156s linear infinite;
+  }
+  @keyframes knot { to { transform:rotate(1turn) } }
+
+  body:has(dialog[open]) .plate img,
+  body:has(dialog[open]) .plate::before,
+  body:has(dialog[open]) .plate::after {
+    animation-play-state:paused;
+  }
+}

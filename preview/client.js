@@ -9,6 +9,10 @@ const settings = el('settings');
 
 function paint(){
   const c = game.active, ended = !game.left.length;
+  if (el('board').dataset.theme !== c.category) {
+    el('board').dataset.theme = c.category;
+    el('specimen').src = specimens[c.category];
+  }
   el('topic').textContent = deck.categories[c.category];
   el('cardTitle').textContent = c.title;
   el('instruction').textContent = c.text;

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Нечто. Помехи — иллюстрации тем</title>
+<link rel="stylesheet" href="../preview/style.css">
+<link rel="stylesheet" href="../preview/specimens.css">
+<style>
+body { padding:clamp(12px,2.4vw,36px) }
+main { margin:auto; padding:0; width:min(100%,1176px); flex:none; grid-template-columns:repeat(3,1fr); gap:16px }
+figure {
+  margin:0; position:relative; isolation:isolate; overflow:hidden; min-width:0;
+  aspect-ratio:1; border-radius:16px; border:1px solid #30383a;
+  background:radial-gradient(ellipse at 50% 44%,var(--aura),transparent 66%),
+    linear-gradient(90deg,#95dace0b 1px,transparent 1px),
+    linear-gradient(#95dace0b 1px,transparent 1px),#090e10;
+  background-size:auto,32px 32px,32px 32px,auto;
+  background-position:center;
+}
+figure::before {
+  content:""; position:absolute; width:70%; aspect-ratio:1; border-radius:50%;
+  border:1px solid #9eaeae43; outline:1px dashed #9eaeae4d; outline-offset:-9px;
+}
+figure::before,.plate { top:44%; left:50%; transform:translate(-50%,-50%) }
+.plate { width:92% }
+figcaption { position:absolute; inset:auto 0 7%; justify-content:center }
+@media (max-width:900px) { main { grid-template-columns:repeat(2,1fr) } }
+@media (max-width:550px) { main { grid-template-columns:1fr; max-width:360px } }
+</style>
+</head>
+<body>
+<main aria-label="Иллюстрации шести тем">
+  <figure data-theme="channel">
+    <div class="plate"><img src="../preview/specimens/channel.png" alt="" width="720" height="720"></div>
+    <figcaption class="topic"><i></i>Помехи связи</figcaption>
+  </figure>
+  <figure data-theme="speech">
+    <div class="plate"><img src="../preview/specimens/speech.png" alt="" width="720" height="720"></div>
+    <figcaption class="topic"><i></i>Речь</figcaption>
+  </figure>
+  <figure data-theme="bluff">
+    <div class="plate"><img src="../preview/specimens/bluff.png" alt="" width="720" height="720"></div>
+    <figcaption class="topic"><i></i>Блеф и интуиция</figcaption>
+  </figure>
+  <figure data-theme="acting">
+    <div class="plate"><img src="../preview/specimens/acting.png" alt="" width="720" height="720"></div>
+    <figcaption class="topic"><i></i>Перевоплощение</figcaption>
+  </figure>
+  <figure data-theme="gesture">
+    <div class="plate"><img src="../preview/specimens/gesture.png" alt="" width="720" height="720"></div>
+    <figcaption class="topic"><i></i>Жесты и мимика</figcaption>
+  </figure>
+  <figure data-theme="ritual">
+    <div class="plate"><img src="../preview/specimens/ritual.png" alt="" width="720" height="720"></div>
+    <figcaption class="topic"><i></i>Игровые ритуалы</figcaption>
+  </figure>
+</main>
+</body>
+</html>

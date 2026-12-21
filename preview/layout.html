@@ -26,16 +26,16 @@
  <button id="topicsButton" aria-label="Колода и настройки партии"><svg class="ic"><use href="#sliders"/></svg>Колода</button>
 </div></header>
 <main class="shell">
-<div class="board">
+<div class="board" id="board">
  <article>
  <div class="sample" aria-hidden="true">
   <div class="plate">
-    <img alt="" src="data:image/png;base64,__SPECIMEN__" width="720" height="720">
+    <img id="specimen" alt="" width="720" height="720">
     <svg viewBox="0 0 500 500" fill="none" stroke="currentColor" stroke-width=".8">
       <circle cx="250" cy="250" r="194" opacity=".29"/><circle cx="250" cy="250" r="183" stroke-dasharray=".9 8.682" stroke-width="7" opacity=".46"/>
       <circle cx="250" cy="250" r="149" stroke-dasharray="3 7" opacity=".17"/>
       <path d="M18 250h88m288 0h88M250 19v88m0 286v88" opacity=".63"/>
-      <path d="M71 178a193 193 0 0 1 61-81M368 403a193 193 0 0 0 65-88" stroke="#fd7162" stroke-width="2.6"/>
+      <path d="M71 178a193 193 0 0 1 61-81M368 403a193 193 0 0 0 65-88" stroke="var(--ink)" stroke-width="2.6"/>
       <path d="M126 104h-21v21m269-21h21v21m-269 271h-21v-21m269 21h21v-21" opacity=".63"/>
       <path d="M240 250h20m-10-10v20" stroke="#fff" opacity=".57"/>
     </svg>
@@ -68,6 +68,7 @@
 <div class="dialogFoot"><button id="start" class="hot"></button></div>
 </dialog>
 <script>/*DECK*/
+/*SPECIMENS*/
 /*ENGINE*/
 /*CLIENT*/
 </script>
