@@ -1,7 +1,8 @@
 :root{color-scheme:dark;--bg:#090d0e;--plate:#14191b;--stroke:#30383a;--faint:#a5afb0;--accent:#ff5948;--light:#f5f4ed;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;font:16px/1.45 "Helvetica Neue",Arial,sans-serif;color:var(--light);background:var(--bg);-webkit-text-size-adjust:100%}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;background:radial-gradient(ellipse at 30% 47%,#18201f70,transparent 58%),linear-gradient(90deg,#97cbc605 1px,transparent 1px),linear-gradient(#97cbc605 1px,transparent 1px);background-size:auto,54px 54px,54px 54px}
+#root{min-height:100vh;min-height:100svh;display:flex;flex-direction:column}
+body{margin:0;background:radial-gradient(ellipse at 30% 47%,#18201f70,transparent 58%),linear-gradient(90deg,#97cbc605 1px,transparent 1px),linear-gradient(#97cbc605 1px,transparent 1px);background-size:auto,54px 54px,54px 54px}
 button,input,select{font:inherit;color:inherit;touch-action:manipulation;accent-color:var(--accent)}
 button{cursor:pointer;min-height:44px;background:transparent;border:1px solid transparent;display:inline-flex;align-items:center;justify-content:center;gap:10px;font-size:15px;font-weight:600;line-height:1.1;border-radius:9px;padding:0 15px}
 button:disabled{opacity:.42;cursor:default}
@@ -53,13 +54,13 @@ body:has(dialog[open]){overflow:hidden}
 .dialogFoot{border-top:1px solid var(--stroke)}
 .dialogFoot button{width:100%}
 .close{width:44px;padding:0;color:#bdc8c8}
-h2{font-size:25px;letter-spacing:-.04em;margin:0}
+h2{font-size:clamp(20px,6.35vw,25px);letter-spacing:-.04em;margin:0}
 .dialogContent{padding:12px 24px 18px;overflow:auto;overscroll-behavior:contain}
 .row,.choice{min-height:52px;gap:8px}
 select{font-size:16px;padding:8px;color:#f5f4ed;background:#212729;border:1px solid #404749;border-radius:8px;max-width:60%}
 .choice{display:flex;align-items:center;cursor:pointer;min-height:46px}
 .choice input{width:20px;height:20px;flex-shrink:0;margin:0 6px 0 0}
-.choice span{margin-left:auto;font:14px var(--mono);color:#afbdbd}
+.choice .amount{margin-left:auto;font:14px var(--mono);color:#afbdbd}
 .hint{color:#acb8b8;font-size:14px;line-height:1.45;margin:12px 0 0}
 @media (hover:hover){button:not(:disabled):hover{color:white;background:#2c3435}button.hot:not(:disabled):hover{color:#130704;background:#ff7767}#reroll:not(:disabled):hover,#topicsButton:hover{border-color:#9ca8a7}}
 @media(max-width:850px){
@@ -132,7 +133,69 @@ select{font-size:16px;padding:8px;color:#f5f4ed;background:#212729;border:1px so
  .head{height:54px}
  .sample{height:98px}
  .plate{width:142px}
- .sample:has(+.body #counter:not([hidden])){height:64px}
- .sample:has(+.body #counter:not([hidden])) .plate{width:96px}
+ .sample:has(+.body #counter){height:64px}
+ .sample:has(+.body #counter) .plate{width:96px}
  #counter{margin-bottom:7px}
+}
+.outline{border-color:#475053;background:#1a2022}
+.share{width:100%;margin:4px 0 7px}
+.invite{display:flex;flex-direction:column;align-items:center;text-align:center;padding:24px}
+.invite>*{flex:none}
+.invite>svg{width:min(100%,256px,37svh);height:auto;aspect-ratio:1;border-radius:8px}
+.invite p,.waiting p{color:#d2dbda;max-width:36ch;line-height:1.55}
+.invite input{width:100%;border-radius:8px;padding:12px;border:1px solid #475053;background:var(--bg)}
+.liveDot{display:inline-block;width:8px;height:8px;flex-shrink:0;border-radius:50%;background:#65ebb0}
+.notice{text-align:center;color:#ffbf91;padding:12px 16px 0}
+.own{font-size:14px;color:#d2dbda;padding-block:12px;text-underline-offset:4px}
+.waiting{text-align:center;justify-items:center}
+.waiting p{margin-inline:auto}
+.viewing{display:flex;align-items:center;gap:12px;font-size:15px;color:#bfceca}
+@media(max-width:360px){#topicsButton .liveDot{display:none}.dialogContent{padding-inline:13px}}
+@media (max-height:660px) {
+  .dialogHead,.dialogFoot { padding-block:6px }
+  .dialogFoot button { min-height:44px }
+  .invite { padding:10px 12px }
+  .invite p { font-size:14px; margin-block:10px; line-height:1.35 }
+}
+@media (min-height:711px) and (max-height:780px) and (max-width:550px) {
+  .sample:has(+.body #counter) { height:19svh }
+  .sample:has(+.body #counter) .plate { width:26svh }
+}
+/* На телефоне в альбомной ориентации действия помещаются в один ряд под карточкой. */
+@media (min-width:540px) and (max-height:520px) {
+  .shell { width:min(95%,960px) }
+  .head { height:50px }
+  .brand { font-size:20px; gap:9px }
+  .logo { width:29px; height:30px }
+  main { padding-block:7px }
+  article { grid-template-columns:30% 1fr; min-height:0; border-radius:14px }
+  .sample { height:auto; border-right:1px solid var(--stroke); border-bottom:0 }
+  .plate { width:min(110%,72svh) }
+  .body { display:contents }
+  .body>div:first-child { padding:12px 16px; min-width:0 }
+  .topic { font-size:11px }
+  h1 { margin:7px 0 8px; font-size:clamp(22px,3.55vw,31px) }
+  #instruction { font-size:clamp(15px,2.1vw,18px); line-height:1.32 }
+  .tags { margin-top:10px; gap:5px 12px }
+  .tags>span { font-size:13px; gap:5px }
+  .tags svg { width:16px; height:16px }
+  .actions { grid-column:1/-1; margin:0; padding:8px 12px; display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px }
+  .buttons { flex:1; grid-template-columns:1fr 1.3fr; gap:8px }
+  .buttons button { min-height:44px; padding-inline:8px; font-size:15px; gap:6px }
+  #counter,#finished { margin:0; font-size:14px }
+  #counter { flex:1; gap:4px }
+  #counter button { font-size:14px; padding:0 6px }
+  .viewing { margin-left:auto }
+  dialog:has(.invite) { width:min(630px,94vw) }
+  .invite:has(svg) { display:grid; grid-template-columns:auto 1fr; column-gap:16px; justify-items:center; padding:8px 12px }
+  .invite>svg { grid-row:1/3; width:min(210px,calc(92svh - 134px)) }
+  .invite p { margin:0 0 8px }
+}
+@media (min-width:540px) and (max-width:700px) and (max-height:520px) {
+  article { grid-template-columns:25% 1fr }
+  .body>div:first-child { padding:8px 10px }
+  .buttons .ic { display:none }
+  .actions { padding:6px; gap:6px }
+  #counter { font-size:13px }
+  .tags { margin-top:6px }
 }

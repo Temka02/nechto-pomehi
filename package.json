@@ -1,0 +1,46 @@
+{
+  "name": "nechto-pomehi",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node --test checks/*.test.ts",
+    "test:rooms": "firebase emulators:exec --project demo-nechto-pomehi --only auth,database \"npm run test:integration\"",
+    "test:integration": "node --test checks/rules.integration.ts && playwright test",
+    "dev:rooms": "firebase emulators:exec --project demo-nechto-pomehi --only auth,database \"vite --mode emulator\"",
+    "test:browser": "playwright test",
+    "deck": "node checks/export.mjs"
+  },
+  "dependencies": {
+    "firebase": "13.5.1",
+    "qrcode.react": "4.2.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@firebase/rules-unit-testing": "6.0.0",
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.19.5",
+    "@types/pngjs": "6.0.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "firebase-tools": "16.0.1",
+    "jsqr": "1.4.0",
+    "pngjs": "7.0.0",
+    "typescript": "6.0.3",
+    "vite": "8.4.5"
+  },
+  "overrides": {
+    "firebase-tools": {
+      "glob": "14.0.9"
+    }
+  }
+}

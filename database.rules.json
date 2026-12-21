@@ -1,0 +1,22 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$host": {
+        "$id": {
+          ".read": "$id.matches(/^[0-9a-f]{32}$/) && (!data.exists() || data.child('updatedAt').val() > now - 43200000)",
+          ".write": "auth != null && auth.uid === $host && auth.token.firebase.sign_in_provider === 'anonymous' && $id.matches(/^[0-9a-f]{32}$/)",
+          ".validate": "newData.hasChildren(['card', 'turns', 'goal', 'interval', 'sequence', 'updatedAt']) && newData.child('turns').val() <= newData.child('goal').val() && (!data.exists() || newData.child('sequence').val() > data.child('sequence').val())",
+          "card": { ".validate": "newData.isString() && newData.val().matches(/^b(00[1-9]|0[1-9][0-9]|1[0-7][0-9]|180)$/)" },
+          "turns": { ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0" },
+          "goal": { ".validate": "newData.isNumber() && newData.val() % 1 === 0 && (newData.val() === 0 || newData.val() === 3 || newData.val() === 5 || (newData.val() >= 7 && newData.val() <= 12))" },
+          "interval": { ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() > 0 && newData.val() <= 180" },
+          "sequence": { ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() > 0 && newData.val() <= 2147483647" },
+          "updatedAt": { ".validate": "newData.isNumber() && newData.val() === now" },
+          "$other": { ".validate": false }
+        }
+      }
+    }
+  }
+}

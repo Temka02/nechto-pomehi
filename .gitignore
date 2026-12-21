@@ -10,3 +10,11 @@ firebase-debug*.log
 service-account*.json
 playwright-report/
 test-results/
+*-debug.log
+*.log
+.cache/
+coverage/
+*.local
+*.tsbuildinfo
+
+gha-creds-*.json
