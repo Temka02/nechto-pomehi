@@ -1,17 +1,27 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { type Game, startGame, draw, changeTurn } from './game.ts';
+import { cards, type Game, type Options, startGame, draw, changeTurn } from './game.ts';
 import { type Broadcast, type Publisher, type ViewerState, messages, parseLink } from './room.ts';
-import { CardScreen, Counter, Header, Icon } from './Screen.tsx';
+import { CardScreen, Counter, Header, Icon, Sample } from './Screen.tsx';
 import { DeckDialog } from './DeckDialog.tsx';
+import { ScanDialog } from './ScanDialog.tsx';
+import { loadSession, saveSession, type Session } from './session.ts';
 import './style.css';
 import './specimens.css';
 
-function useBroadcast(game: Game) {
-  const [broadcast, setBroadcast] = useState<Broadcast | null>(null);
+function useBroadcast(game: Game, initialRoom: Session['room']) {
+  const room = useRef(initialRoom);
+  const [broadcast, setBroadcast] = useState<Broadcast | null>(initialRoom ? { status: 'connecting' } : null);
+  const [saved, setSaved] = useState(true);
   const publisher = useRef<Publisher | null>(null);
   const latest = useRef(game);
   const active = broadcast !== null;
+  useLayoutEffect(() => {
+    if (broadcast?.status === 'live') room.current = broadcast.room;
+    if (!broadcast || broadcast.status === 'expired' || broadcast.status === 'error') room.current = undefined;
+    setSaved(saveSession({ game, room: room.current }));
+  }, [game, broadcast]);
+
   useEffect(() => {
     latest.current = game;
     publisher.current?.publish(game);
@@ -21,7 +31,7 @@ function useBroadcast(game: Game) {
     if (!active) return;
     let cancelled = false;
     import('./firebase.ts').then(({ startBroadcast }) => {
-      if (!cancelled) publisher.current = startBroadcast(latest.current, setBroadcast);
+      if (!cancelled) publisher.current = startBroadcast(latest.current, setBroadcast, room.current);
     }).catch(() => {
       if (!cancelled) setBroadcast({ status: 'error' });
     });
@@ -33,17 +43,17 @@ function useBroadcast(game: Game) {
   }, [active]);
 
   return {
-    broadcast,
+    broadcast, saved,
     start: () => setBroadcast({ status: 'connecting' }),
     stop: () => setBroadcast(null),
   };
 }
 
-function Host() {
-  const [game, setGame] = useState(() => startGame());
+function Host({ initial, onExit }: { initial: Session; onExit: () => void }) {
+  const [game, setGame] = useState(initial.game);
   const [settings, setSettings] = useState(false);
   const lastDraw = useRef(-Infinity);
-  const { broadcast, start, stop } = useBroadcast(game);
+  const { broadcast, start, stop, saved } = useBroadcast(game, initial.room);
   const ended = !game.left.length;
 
   function change(action: 'new' | 'reroll') {
@@ -61,6 +71,7 @@ function Host() {
         {broadcast?.status === 'live' && <span className="liveDot" role="img" aria-label="Идёт показ"/>}
       </button>
     </Header>
+    {!saved && <div className="notice" role="status">Браузер не сохраняет партию. Не обновляйте страницу до конца игры.</div>}
     {broadcast && broadcast.status !== 'live' && !settings &&
       <div className="notice" role="status">{messages[broadcast.status]}</div>}
     <CardScreen round={game}>
@@ -73,8 +84,8 @@ function Host() {
         </button>
       </div>
     </CardScreen>
-    {settings && <DeckDialog game={game} broadcast={broadcast} onClose={() => setSettings(false)}
-      onShare={start} onStop={stop} onStart={options => {
+    {settings && <DeckDialog current={{ game, broadcast, onShare: start, onStop: stop, onExit }}
+      onClose={() => setSettings(false)} onStart={options => {
         stop();
         setGame(startGame(options));
         setSettings(false);
@@ -100,7 +111,7 @@ function Viewer() {
     return () => controller.abort();
   }, []);
   return <>
-    <Header><a className="own" href="/">Своя партия</a></Header>
+    <Header><a className="own" href="/">В меню</a></Header>
     {state.status === 'live' ?
       <CardScreen round={state.round}>
         <Counter round={state.round}/>
@@ -116,9 +127,40 @@ function Viewer() {
   </>;
 }
 
+function Menu({ onStart }: { onStart: (options: Options) => void }) {
+  const [dialog, setDialog] = useState<'create' | 'join' | null>(null);
+  const close = () => setDialog(null);
+  return <main className="shell menu" data-theme="bluff">
+    <Sample theme="bluff"/>
+    <div className="welcome">
+      <h1>Нечто. <span>Помехи</span></h1>
+      <p>{cards.length} заданий для 7–12 игроков</p>
+      <div className="choices">
+        <button className="hot" aria-haspopup="dialog" onClick={() => setDialog('create')}>
+          Создать игру<Icon name="arrow"/>
+        </button>
+        <button className="outline" aria-haspopup="dialog" onClick={() => setDialog('join')}>
+          <Icon name="qr"/>Подключиться к игре
+        </button>
+      </div>
+    </div>
+    {dialog === 'create' && <DeckDialog onClose={close} onStart={onStart}/>}
+    {dialog === 'join' && <ScanDialog onClose={close}/>}
+  </main>;
+}
+
+function App() {
+  const [session, setSession] = useState(loadSession);
+  if (!session) return <Menu onStart={options => setSession({ game: startGame(options) })}/>;
+  return <Host initial={session} onExit={() => {
+    saveSession(null);
+    setSession(null);
+  }}/>;
+}
+
 const root = createRoot(document.getElementById('root')!);
 function render() {
-  root.render(location.hash ? <Viewer key={location.hash}/> : <Host/>);
+  root.render(location.hash ? <Viewer key={location.hash}/> : <App/>);
 }
 window.addEventListener('hashchange', render);
 render();

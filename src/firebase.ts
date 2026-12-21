@@ -5,7 +5,7 @@ import {
 } from 'firebase/database';
 import type { Round } from './game.ts';
 import {
-  lifetime, newRoomId, readRound, snapshot, type Broadcast, type Link, type Publisher, type ViewerState,
+  lifetime, newRoomId, readRound, snapshot, type Broadcast, type Link, type Publisher, type SavedRoom, type ViewerState,
 } from './room.ts';
 
 const emulated = import.meta.env.MODE === 'emulator';
@@ -41,24 +41,27 @@ function database() {
 }
 
 async function identify() {
-  const [{ app }, { initializeAuth, inMemoryPersistence, connectAuthEmulator, signInAnonymously }] =
+  const [{ app }, { initializeAuth, browserSessionPersistence, connectAuthEmulator, signInAnonymously }] =
     await Promise.all([database(), import('firebase/auth')]);
-  const auth = initializeAuth(app, { persistence: inMemoryPersistence });
+  const auth = initializeAuth(app, { persistence: browserSessionPersistence });
   if (emulated) connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
-  return (await signInAnonymously(auth)).user.uid;
+  await auth.authStateReady();
+  return auth.currentUser?.uid ?? (await signInAnonymously(auth)).user.uid;
 }
 let identity: ReturnType<typeof identify> | undefined;
 
-export function startBroadcast(initial: Round, notify: (state: Broadcast) => void): Publisher {
+export function startBroadcast(initial: Round, notify: (state: Broadcast) => void, saved?: SavedRoom): Publisher {
+  const expiresAt = saved?.expiresAt ?? Date.now() + lifetime;
   let latest = initial;
   let room: DatabaseReference | undefined;
   let unsubscribe: (() => void) | undefined;
+  let stopRoom: (() => void) | undefined;
   let stopped = false;
   let ready = false;
   let sequence = 0;
   let generation = 0;
   const startup = window.setTimeout(() => fail('error'), timeout);
-  const expiry = window.setTimeout(() => fail('expired'), lifetime);
+  const expiry = window.setTimeout(() => fail('expired'), expiresAt - Date.now());
 
   function stop() {
     if (stopped) return;
@@ -66,6 +69,7 @@ export function startBroadcast(initial: Round, notify: (state: Broadcast) => voi
     clearTimeout(startup);
     clearTimeout(expiry);
     unsubscribe?.();
+    stopRoom?.();
     // При закрытии вкладки сервер выполнит ту же очистку через onDisconnect.
     if (room) void remove(room).catch(() => {});
   }
@@ -93,11 +97,13 @@ export function startBroadcast(initial: Round, notify: (state: Broadcast) => voi
     });
     const [host, { db }] = await Promise.all([identity, database()]);
     if (stopped) return;
-    const id = newRoomId();
+    if (saved && saved.host !== host) return fail('expired');
+    const id = saved?.id ?? newRoomId();
     const url = location.origin + '/#room=' + host + '.' + id;
     const target = ref(db, 'rooms/' + host + '/' + id);
     room = target;
     unsubscribe = onValue(ref(db, '.info/connected'), async connection => {
+      stopRoom?.();
       const current = ++generation;
       ready = false;
       if (!connection.val()) {
@@ -107,11 +113,21 @@ export function startBroadcast(initial: Round, notify: (state: Broadcast) => voi
       try {
         await onDisconnect(target).remove();
         if (stopped || current !== generation) return;
-        ready = true;
-        await send();
-        if (stopped || current !== generation) return;
-        clearTimeout(startup);
-        notify({ status: 'live', url });
+        // После перезагрузки старое соединение может удалиться уже после новой записи.
+        // Сначала учитываем сохранённый номер, затем восстанавливаем только исчезнувший снимок.
+        let restoring = false;
+        stopRoom = onValue(target, async data => {
+          if (stopped || current !== generation || restoring || (ready && data.exists())) return;
+          sequence = Math.max(sequence, data.child('sequence').val() ?? 0);
+          restoring = ready = true;
+          await send();
+          restoring = false;
+          if (stopped || current !== generation) return;
+          clearTimeout(startup);
+          notify({ status: 'live', url, room: { host, id, expiresAt } });
+        }, () => {
+          if (current === generation) fail('error');
+        });
       } catch {
         if (current === generation) fail('error');
       }
@@ -148,7 +164,11 @@ export async function watch(link: Link, notify: (state: ViewerState) => void, si
     stopWatching = onValue(room, data => {
       clearTimeout(startup);
       clearTimeout(expiry);
-      if (!data.exists()) return notify({ status: 'closed' });
+      if (!data.exists()) {
+        // При обновлении вкладки ведущего не убираем карточку на время переподключения.
+        expiry = window.setTimeout(() => notify({ status: 'closed' }), 2500);
+        return;
+      }
       const value = data.val();
       const round = readRound(value);
       if (!round) return notify({ status: 'invalid' });
@@ -156,6 +176,7 @@ export async function watch(link: Link, notify: (state: ViewerState) => void, si
       expiry = window.setTimeout(() => notify({ status: 'expired' }), lifetime);
     }, () => {
       clearTimeout(startup);
+      clearTimeout(expiry);
       notify({ status: 'error' });
     });
   });

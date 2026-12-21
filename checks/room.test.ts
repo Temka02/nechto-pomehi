@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { newRoomId, parseLink, readRound, snapshot } from '../src/room.ts';
+import { invitationHash, newRoomId, parseLink, readRound, snapshot } from '../src/room.ts';
 import { cards, startGame } from '../src/game.ts';
 
 test('только точная ссылка ведёт в комнату', () => {
@@ -13,6 +13,23 @@ test('только точная ссылка ведёт в комнату', () =
   for (const bad of ['', '#room=', '#room=abc', hash + '/', hash + 'x', hash.slice(0,-1),
     hash.replace(host, '..'), hash.replace('.', '/'), hash + '?edit=1']) {
     assert.equal(parseLink(bad), null);
+  }
+});
+
+test('сканер принимает только ссылки игры, включая второй домен Firebase', () => {
+  const site = 'https://nechto-pomehi.web.app';
+  const alias = 'https://nechto-pomehi.firebaseapp.com';
+  const local = 'http://127.0.0.1:4192';
+  const hash = '#room=anonymousHostForThisTable.' + newRoomId();
+  for (const origin of [site, alias, local]) {
+    assert.equal(invitationHash(origin + '/' + hash, origin), hash);
+  }
+  assert.equal(invitationHash(alias + '/' + hash, site), hash);
+  assert.equal(invitationHash(site + '/' + hash, alias), hash);
+  for (const text of ['', hash, 'https://example.org/' + hash, site + '/#room=bad',
+    site + '.example.org/' + hash, site + '/other/' + hash, site + '/?url=test' + hash,
+    'https://a@nechto-pomehi.web.app/' + hash, local + '/' + hash, 'data:text/plain,' + hash]) {
+    assert.equal(invitationHash(text, site), null);
   }
 });
 

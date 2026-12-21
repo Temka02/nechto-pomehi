@@ -30,7 +30,7 @@
           },
           {
             "key": "Permissions-Policy",
-            "value": "camera=(), microphone=(), geolocation=()"
+            "value": "camera=(self), microphone=(), geolocation=()"
           }
         ]
       },
@@ -59,10 +59,7 @@
       "host": "127.0.0.1",
       "port": 9099
     },
-    "auth": {
-    "providers": { "anonymous": true }
-  },
-  "database": {
+    "database": {
       "host": "127.0.0.1",
       "port": 9000
     },

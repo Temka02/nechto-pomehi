@@ -7,14 +7,28 @@ export function parseLink(hash: string): Link | null {
   return match ? { host: match[1], id: match[2] } : null;
 }
 
+// Оба адреса относятся к одному сайту Firebase Hosting. Переходим только по фрагменту.
+const sites = ['https://nechto-pomehi.web.app', 'https://nechto-pomehi.firebaseapp.com'];
+export function invitationHash(text: string, origin: string): string | null {
+  try {
+    const url = new URL(text);
+    const trusted = url.origin === origin || (sites.includes(origin) && sites.includes(url.origin));
+    if (!trusted || url.href !== url.origin + '/' + url.hash || !parseLink(url.hash)) return null;
+    return url.hash;
+  } catch {
+    return null;
+  }
+}
+
 export function newRoomId() {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   return Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('');
 }
 
+export type SavedRoom = Link & { expiresAt: number };
 export type Broadcast =
   | { status: 'connecting' | 'offline' | 'error' | 'expired' }
-  | { status: 'live'; url: string };
+  | { status: 'live'; url: string; room: SavedRoom };
 export type ViewerState =
   | { status: 'connecting' | 'offline' | 'closed' | 'error' | 'invalid' | 'expired' }
   | { status: 'live'; round: Round };

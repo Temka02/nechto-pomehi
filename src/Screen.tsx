@@ -32,7 +32,7 @@ export function Header({ children }: { children: ReactNode }) {
   );
 }
 
-function Sample({ theme }: { theme: string }) {
+export function Sample({ theme }: { theme: string }) {
   return (
     <div className="sample" aria-hidden="true">
       <div className="plate">

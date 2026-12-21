@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { categories, cards, cardCount, topics, playerCounts, type Game, type Options } from './game.ts';
+import { categories, defaults, cards, cardCount, topics, playerCounts, type Game, type Options } from './game.ts';
 import { messages, type Broadcast } from './room.ts';
+import { Dialog } from './Dialog.tsx';
 import { Icon } from './Screen.tsx';
 
 const hints = {
@@ -33,88 +34,90 @@ function Invite({ url }: { url: string }) {
 }
 
 type Props = {
-  game: Game;
-  broadcast: Broadcast | null;
   onClose: () => void;
   onStart: (options: Options) => void;
-  onShare: () => void;
-  onStop: () => void;
+  current?: {
+    game: Game;
+    broadcast: Broadcast | null;
+    onShare: () => void;
+    onStop: () => void;
+    onExit: () => void;
+  };
 };
 
-export function DeckDialog({ game, broadcast, onClose, onStart, onShare, onStop }: Props) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [invite, setInvite] = useState(false);
-  const [enabled, setEnabled] = useState(game.options.enabled);
-  const [frequency, setFrequency] = useState(game.options.frequency);
-  const [size, setSize] = useState(game.options.size);
+export function DeckDialog({ current, onClose, onStart }: Props) {
+  const [view, setView] = useState<'deck' | 'invite' | 'exit'>('deck');
+  const options = current?.game.options ?? defaults;
+  const [enabled, setEnabled] = useState(options.enabled);
+  const [frequency, setFrequency] = useState(options.frequency);
+  const [size, setSize] = useState(options.size);
   const count = cards.filter(c => enabled.includes(c.category)).length;
-  useLayoutEffect(() => {
-    const modal = dialog.current!;
-    const opener = document.activeElement;
-    modal.showModal();
-    return () => {
-      modal.close();
-      if (opener instanceof HTMLButtonElement) opener.focus({ preventScroll: true });
-    };
-  }, []);
-  return (
-    <dialog ref={dialog} aria-labelledby="settingTitle" onCancel={onClose} onClick={event => {
-      if (event.target !== event.currentTarget) return;
-      const r = event.currentTarget.getBoundingClientRect();
-      if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) onClose();
-    }}>
-      <div className="dialogHead">
-        <h2 id="settingTitle">{invite ? 'Показ для игроков' : 'Колода'}</h2>
-        <button className="close" aria-label="Закрыть" onClick={onClose}><Icon name="cross"/></button>
+  const broadcast = current?.broadcast;
+
+  if (view === 'invite' && current && broadcast) {
+    return <Dialog title="Показ для игроков" onClose={onClose}>
+      <div className="dialogContent invite">
+        {broadcast.status === 'live' ? <Invite url={broadcast.url}/> : <p role="status">{messages[broadcast.status]}</p>}
       </div>
-      {invite && broadcast ? <>
-        <div className="dialogContent invite">
-          {broadcast.status === 'live' ? <Invite url={broadcast.url}/> : <p role="status">{messages[broadcast.status]}</p>}
-        </div>
-        <div className="dialogFoot">
-          <button className="outline" onClick={() => { onStop(); setInvite(false); }}>
-            {broadcast.status === 'connecting' ? 'Отменить' :
-              broadcast.status === 'error' || broadcast.status === 'expired' ? 'Вернуться к колоде' : 'Завершить показ'}
-          </button>
-        </div>
-      </> : <>
-        <div className="dialogContent">
-          <button className="share outline" onClick={() => {
-            if (!broadcast) onShare();
-            setInvite(true);
-          }}>
-            <Icon name="qr"/>{broadcast ? 'Показ для игроков' : 'Подключить зрителей'}
-          </button>
-          {topics.map(key =>
-            <label key={key} className="choice">
-              <input type="checkbox" value={key} checked={enabled.includes(key)}
-                onChange={event => setEnabled(event.target.checked ? [...enabled, key] : enabled.filter(k => k !== key))}/>
-              <span>{categories[key]}<small>{hints[key]}</small></span>
-              <span className="amount">{cards.filter(c => c.category === key).length}</span>
-            </label>
-          )}
-          <div className="row frequency">
-            <label htmlFor="freq">Счётчик ходов</label>
-            <select id="freq" value={frequency} onChange={e => setFrequency(e.target.value as Options['frequency'])}>
-              <option value="0">Выключен</option><option value="round">Один круг</option>
-              <option value="3">Три хода</option><option value="5">Пять ходов</option>
-            </select>
-          </div>
-          {frequency === 'round' && <div className="row">
-            <label htmlFor="players">Игроки</label>
-            <select id="players" value={size} onChange={e => setSize(Number(e.target.value))}>
-              {playerCounts.map(n => <option key={n}>{n}</option>)}
-            </select>
-          </div>}
-          <p className="hint">В запасе {cardCount(game.left.length)}. {broadcast
-            ? 'Новая партия завершит показ по текущей ссылке.' : 'Настройки применятся в новой партии.'}</p>
-        </div>
-        <div className="dialogFoot">
-          <button className="hot" disabled={!count} onClick={() => onStart({ enabled, frequency, size })}>
-            {count ? 'Новая партия · ' + cardCount(count) : 'Выберите хотя бы одну тему'}
-          </button>
-        </div>
-      </>}
-    </dialog>
-  );
+      <div className="dialogFoot">
+        <button className="outline" onClick={() => { current.onStop(); setView('deck'); }}>
+          {broadcast.status === 'connecting' ? 'Отменить' :
+            broadcast.status === 'error' || broadcast.status === 'expired' ? 'Вернуться к колоде' : 'Завершить показ'}
+        </button>
+      </div>
+    </Dialog>;
+  }
+
+  if (view === 'exit' && current) {
+    return <Dialog title="Выйти в меню?" onClose={onClose}>
+      <div className="dialogContent">
+        <p>Текущая партия завершится.{broadcast && ' Показ для игроков остановится.'} Вернуться к этой колоде уже не получится.</p>
+      </div>
+      <div className="dialogFoot">
+        <button className="hot" onClick={current.onExit}>Завершить игру</button>
+      </div>
+    </Dialog>;
+  }
+
+  return <Dialog title={current ? 'Колода' : 'Создать игру'} onClose={onClose}>
+    <div className="dialogContent">
+      {current && <button className="share outline" onClick={() => {
+        if (!broadcast) current.onShare();
+        setView('invite');
+      }}>
+        <Icon name="qr"/>{broadcast ? 'Показ для игроков' : 'Подключить зрителей'}
+      </button>}
+      {topics.map(key =>
+        <label key={key} className="choice">
+          <input type="checkbox" value={key} checked={enabled.includes(key)}
+            onChange={event => setEnabled(event.target.checked ? [...enabled, key] : enabled.filter(k => k !== key))}/>
+          <span>{categories[key]}<small>{hints[key]}</small></span>
+          <span className="amount">{cards.filter(c => c.category === key).length}</span>
+        </label>
+      )}
+      <div className="row frequency">
+        <label htmlFor="freq">Счётчик ходов</label>
+        <select id="freq" value={frequency} onChange={e => setFrequency(e.target.value as Options['frequency'])}>
+          <option value="0">Выключен</option><option value="round">Один круг</option>
+          <option value="3">Три хода</option><option value="5">Пять ходов</option>
+        </select>
+      </div>
+      {frequency === 'round' && <div className="row">
+        <label htmlFor="players">Игроки</label>
+        <select id="players" value={size} onChange={e => setSize(Number(e.target.value))}>
+          {playerCounts.map(n => <option key={n}>{n}</option>)}
+        </select>
+      </div>}
+      {current ? <>
+        <p className="hint">В запасе {cardCount(current.game.left.length)}. {broadcast
+          ? 'Новая партия завершит показ по текущей ссылке.' : 'Настройки применятся в новой партии.'}</p>
+        <button className="exit" onClick={() => setView('exit')}>Выйти в меню</button>
+      </> : <p className="hint">После запуска можно показать друзьям QR-код через «Колода» → «Подключить зрителей».</p>}
+    </div>
+    <div className="dialogFoot">
+      <button className="hot" disabled={!count} onClick={() => onStart({ enabled, frequency, size })}>
+        {count ? (current ? 'Новая партия' : 'Начать игру') + ' · ' + cardCount(count) : 'Выберите хотя бы одну тему'}
+      </button>
+    </div>
+  </Dialog>;
 }

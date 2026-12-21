@@ -1,3 +1,4 @@
+import { openGame } from './openGame.ts';
 import jsQR from 'jsqr';
 import { PNG } from 'pngjs';
 import { expect, test, type Page } from '@playwright/test';
@@ -36,7 +37,7 @@ async function stop(page: Page) {
 }
 
 test('сканирование QR-кода, вход в середине партии, замена, счётчик и завершение', async ({ browser, page }) => {
-  await page.goto('/');
+  await openGame(page);
   await deck(page).click();
   await page.getByLabel('Счётчик ходов').selectOption('3');
   await page.getByRole('button', { name: /Новая партия/ }).click();
@@ -66,7 +67,7 @@ test('сканирование QR-кода, вход в середине пар�
 });
 
 test('новая партия закрывает старую ссылку, новая ссылка выдаётся отдельно', async ({ browser, page }) => {
-  await page.goto('/');
+  await openGame(page);
   const first = await invite(page);
   const viewer = await browser.newPage();
   await viewer.goto(first);
@@ -89,7 +90,7 @@ test('новая партия закрывает старую ссылку, но
 test('без доступа к буферу обмена ссылку можно выделить вручную', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
-  await page.goto('/');
+  await openGame(page);
   const link = await invite(page);
   await deck(page).click();
   await page.getByRole('button', { name: 'Показ для игроков' }).click();
@@ -101,9 +102,9 @@ test('без доступа к буферу обмена ссылку можно
 
 test('две независимые партии и полный стол из 12 браузеров', async ({ browser, page }) => {
   test.setTimeout(110_000);
-  await page.goto('/');
+  await openGame(page);
   const otherHost = await browser.newPage();
-  await otherHost.goto(page.url());
+  await openGame(otherHost);
   const link = await invite(page);
   const otherLink = await invite(otherHost);
   expect(otherLink).not.toBe(link);
@@ -134,7 +135,7 @@ test('две независимые партии и полный стол из 1
 });
 
 test('восстановление соединения зрителя и ведущего возвращает последнее задание', async ({ page, browser }) => {
-  await page.goto('/');
+  await openGame(page);
   const link = await invite(page);
   const guest = await browser.newPage();
   await guest.goto(link);
@@ -163,7 +164,7 @@ test.describe('телефон с сенсорным экраном', () => {
     await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', {
       value: { writeText: async (value: string) => { document.body.dataset.copied = value; } },
     }));
-    await page.goto('/');
+    await openGame(page);
     const initial = await title(page).innerText();
     await deck(page).tap();
     await page.getByRole('button', { name: 'Подключить зрителей' }).tap();
@@ -185,4 +186,181 @@ test.describe('телефон с сенсорным экраном', () => {
     await expect(title(page)).not.toHaveText(initial);
     await stop(page);
   });
+});
+
+test('ведущий и гости обновляются вместе, QR-код и права сохраняются', async ({ browser, page }) => {
+  await page.goto('/');
+  await page.getByText('Создать игру').click();
+  await page.getByLabel('Счётчик ходов').selectOption('round');
+  await page.getByLabel('Игроки').selectOption('12');
+  await page.getByText('Начать игру · 180 карт').click();
+  const link = await invite(page);
+  const viewer = await browser.newPage();
+  const observer = await browser.newPage();
+  try {
+    await Promise.all([viewer.goto(link), observer.goto(link)]);
+    const first = await title(page).innerText();
+    await expect(title(viewer)).toHaveText(first);
+    await expect(title(observer)).toHaveText(first);
+    await page.getByRole('button', { name: 'Новая карта' }).click();
+    await page.getByRole('button', { name: 'Засчитать ход' }).click();
+    await page.waitForTimeout(360);
+    await page.getByRole('button', { name: 'Заменить' }).click();
+    const card = await title(page).innerText();
+    await expect(title(observer)).toHaveText(card);
+    await observer.evaluate(() => {
+      new MutationObserver(() => {
+        if (document.body.textContent?.includes('Показ остановлен')) document.body.dataset.closed = 'yes';
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
+    for (let i = 0; i < 2; i++) {
+      await Promise.all([page.reload(), viewer.reload()]);
+      await expect(page.getByLabel('Идёт показ')).toBeVisible({ timeout: 20_000 });
+      await expect(title(page)).toHaveText(card);
+      await expect(page.getByText('Ходы 1 / 12')).toBeVisible();
+      for (const guest of [viewer, observer]) {
+        await expect(title(guest)).toHaveText(card);
+        await expect(guest.getByText('Ходы 1 / 12')).toBeVisible();
+        await expect(guest.locator('.viewing')).toContainText('Задание № 2');
+        await expect(guest.locator('button, video')).toHaveCount(0);
+        expect(guest.url()).toBe(link);
+      }
+    }
+    await deck(page).click();
+    await expect(page.getByText(/В запасе 177 карт/)).toBeVisible();
+    await page.getByRole('button', { name: 'Показ для игроков' }).click();
+    expect(await scan(page)).toBe(link);
+    await close(page).click();
+    await viewer.goto('about:blank');
+    for (let i = 0; i < 2; i++) {
+      await page.waitForTimeout(360);
+      await page.getByRole('button', { name: 'Новая карта' }).click();
+    }
+    await viewer.goto(link);
+    await viewer.reload();
+    for (const guest of [viewer, observer]) {
+      await expect(title(guest)).toHaveText(await title(page).innerText());
+      await expect(guest.locator('.viewing')).toContainText('Задание № 4');
+    }
+    await expect(observer.locator('body')).not.toHaveAttribute('data-closed', 'yes');
+    await stop(page);
+    await page.reload();
+    await viewer.reload();
+    await expect(viewer.getByText(/Показ остановлен/)).toBeVisible();
+    await expect(page.getByLabel('Идёт показ')).toHaveCount(0);
+    await expect(page.getByText('Ходы 0 / 12')).toBeVisible();
+  } finally {
+    await Promise.all([viewer.close(), observer.close()]);
+  }
+});
+
+test('без доступа к камере можно вставить ссылку, чужая ссылка не открывается', async ({ page, browser }) => {
+  await openGame(page);
+  const link = await invite(page);
+  const guest = await browser.newPage({ viewport: { width: 320, height: 568 } });
+  try {
+    await guest.addInitScript(() => Object.defineProperty(navigator, 'mediaDevices', {
+      value: { getUserMedia: async () => { throw new DOMException('Запрещено', 'NotAllowedError'); } },
+    }));
+    await guest.goto('/');
+    await guest.getByText('Подключиться к игре').click();
+    await expect(guest.getByText(/Нет доступа к камере/)).toBeVisible();
+    const input = guest.getByLabel('Ссылка на игру');
+    await input.fill('https://example.org/' + new URL(link).hash);
+    await guest.getByRole('button', { name: 'Подключиться', exact: true }).click();
+    await expect(guest.getByRole('alert')).toHaveText('Проверьте ссылку на игру.');
+    expect(new URL(guest.url()).hash).toBe('');
+    await input.fill(link);
+    await input.press('Enter');
+    await expect(title(guest)).toHaveText(await title(page).innerText());
+    await guest.reload();
+    await expect(title(guest)).toHaveText(await title(page).innerText());
+    await expect(guest.locator('button, video')).toHaveCount(0);
+    await guest.getByRole('link', { name: 'В меню' }).click();
+    await expect(guest.getByText('Подключиться к игре')).toBeVisible();
+    await stop(page);
+  } finally {
+    await guest.close();
+  }
+});
+
+// Реальный видеопоток из canvas вместо камеры устройства. Сканер получает пиксели QR-кода ведущего.
+async function camera(guest: Page, png: Buffer) {
+  return guest.evaluateHandle(async (png: string) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 800;
+    canvas.height = 600;
+    const context = canvas.getContext('2d')!;
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + png;
+    await image.decode();
+    const stream = canvas.captureStream(10);
+    const track = stream.getVideoTracks()[0];
+    const timer = setInterval(() => {
+      if (track.readyState === 'ended') return clearInterval(timer);
+      context.fillStyle = '#303838';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      if (document.body.dataset.showCode) context.drawImage(image, 200, 100, 400, 400);
+    }, 100);
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: async (constraints: MediaStreamConstraints) => {
+          document.body.dataset.camera = JSON.stringify(constraints);
+          return stream;
+        },
+      },
+    });
+    return track;
+  }, png.toString('base64'));
+}
+
+test('сканер читает QR с видеопотока и выключает камеру после закрытия и входа', async ({ browser, page }) => {
+  await openGame(page);
+  await deck(page).click();
+  await page.getByText('Подключить зрителей').click();
+  const link = await scan(page);
+  const png = await page.locator('.invite > svg').screenshot();
+  await close(page).click();
+  const guest = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    await guest.goto('/');
+    const one = await camera(guest, png);
+    await expect(guest.locator('body')).not.toHaveAttribute('data-camera');
+    await guest.getByText('Подключиться к игре').click();
+    await expect(guest.getByText(/Наведите камеру на QR-код/)).toBeVisible();
+    await expect(guest.locator('body')).toHaveAttribute('data-camera', JSON.stringify({
+      video: { facingMode: { ideal: 'environment' } }, audio: false,
+    }));
+    await expect(guest.locator('video')).toBeInViewport({ ratio: 1 });
+    await close(guest).click();
+    await expect.poll(() => one.evaluate(track => track.readyState)).toBe('ended');
+    const hidden = await camera(guest, png);
+    await guest.getByText('Подключиться к игре').click();
+    await expect(guest.getByText(/Наведите камеру на QR-код/)).toBeVisible();
+    await guest.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      Reflect.deleteProperty(document, 'hidden');
+    });
+    await expect.poll(() => hidden.evaluate(track => track.readyState)).toBe('ended');
+    await expect(guest.locator('video')).toHaveCount(0);
+    const two = await camera(guest, png);
+    await guest.getByText('Подключиться к игре').click();
+    await guest.evaluate(() => { document.body.dataset.showCode = 'yes'; });
+    await expect(title(guest)).toHaveText(await title(page).innerText());
+    expect(guest.url()).toBe(link);
+    expect(await two.evaluate(track => track.readyState)).toBe('ended');
+    await guest.reload();
+    await expect(title(guest)).toHaveText(await title(page).innerText());
+    await expect(guest.locator('button, video')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Заменить' }).click();
+    await expect(title(guest)).toHaveText(await title(page).innerText());
+    await deck(page).click();
+    await page.getByText('Выйти в меню').click();
+    await page.getByText('Завершить игру').click();
+    await expect(guest.getByText(/Показ остановлен/)).toBeVisible();
+  } finally {
+    await guest.close();
+  }
 });

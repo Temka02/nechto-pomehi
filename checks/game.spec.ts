@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { openGame } from './openGame.ts';
 import { AxeBuilder } from '@axe-core/playwright';
 import { cards, categories, participantLabel, durations, topics } from '../src/game.ts';
 
@@ -11,10 +12,66 @@ async function accessible(page: Page) {
   expect(violations.map(v => [v.id, v.nodes.map(n => n.target)])).toEqual([]);
 }
 
-test('главный экран, выбор тем, отмена и доступность с клавиатуры', async ({ page, browserName }) => {
+test('в меню только два действия, до запуска можно настроить колоду или отменить выбор', async ({ page }) => {
   const urls: string[] = [];
   page.on('request', req => urls.push(req.url()));
   await page.goto('/');
+  await expect(page.locator('button')).toHaveText(['Создать игру', 'Подключиться к игре']);
+  await expect(page.locator('.board, video')).toHaveCount(0);
+  await accessible(page);
+  for (const [width, height] of [[320,568],[375,667],[390,844],[768,1024],[1440,900],[568,320],[844,390]]) {
+    await page.setViewportSize({ width, height });
+    for (const button of await page.getByRole('button').all()) {
+      await expect(button).toBeInViewport({ ratio: 1 });
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Создать игру' }).click();
+  await expect(page.getByRole('checkbox')).toHaveCount(6);
+  await expect(page.getByRole('button', { name: 'Подключить зрителей' })).toHaveCount(0);
+  await accessible(page);
+  for (const box of await page.getByRole('checkbox').all()) await box.uncheck();
+  await expect(page.getByText('Выберите хотя бы одну тему')).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await expect(page.locator('button')).toHaveText(['Создать игру', 'Подключиться к игре']);
+  expect(urls.filter(url => /jsqr|firebase|googleapis/i.test(url))).toEqual([]);
+});
+
+test('выход по подтверждению очищает игру, отмена сохраняет партию', async ({ page }) => {
+  await openGame(page);
+  const first = await title(page).innerText();
+  await menu(page).click();
+  await page.getByText('Выйти в меню').click();
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await expect(title(page)).toHaveText(first);
+  await menu(page).click();
+  await page.getByText('Выйти в меню').click();
+  await page.getByText('Завершить игру').click();
+  await expect(page.getByText('Создать игру')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Создать игру')).toBeVisible();
+});
+
+test('если хранилище отключено, можно играть с предупреждением о перезагрузке', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, 'sessionStorage', {
+    get() { throw new DOMException('Недоступно', 'SecurityError'); },
+  }));
+  await openGame(page);
+  await expect(page.getByText(/Браузер не сохраняет/)).toBeVisible();
+  const before = await title(page).innerText();
+  await reroll(page).click();
+  await expect(title(page)).not.toHaveText(before);
+  await page.reload();
+  await expect(page.getByText('Создать игру')).toBeVisible();
+});
+
+test('главный экран, выбор тем, отмена и доступность с клавиатуры', async ({ page, browserName }) => {
+  const urls: string[] = [];
+  page.on('request', req => urls.push(req.url()));
+  await openGame(page);
   await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
   expect(await page.locator('button:visible').allTextContents()).toEqual(['Колода','Заменить','Новая карта']);
   const initial = await title(page).innerText();
@@ -48,13 +105,13 @@ test('главный экран, выбор тем, отмена и доступ
 test('замена не тратит ход, двойное нажатие, счётчик и исчерпание одной темы', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('/');
-  await menu(page).click();
+  await page.getByRole('button', { name: 'Создать игру' }).click();
   for (const key of topics.filter(k => k !== 'channel')) {
     await page.locator('input[value="' + key + '"]').uncheck();
   }
   await page.getByLabel('Счётчик ходов').selectOption('round');
   await page.getByLabel('Игроки').selectOption('7');
-  await page.getByRole('button', { name: 'Новая партия · 30 карт' }).click();
+  await page.getByRole('button', { name: 'Начать игру · 30 карт' }).click();
   const original = await title(page).innerText();
   const seen = new Set([original]);
   const plus = page.getByRole('button', { name: 'Засчитать ход' });
@@ -66,8 +123,15 @@ test('замена не тратит ход, двойное нажатие, сч
   await reroll(page).dblclick();
   await expect(page.getByText('Ходы 1 / 7')).toBeVisible();
   await expect(title(page)).not.toHaveText(original);
-  seen.add(await title(page).innerText());
+  const replaced = await title(page).innerText();
+  seen.add(replaced);
+  await page.reload();
+  await expect(title(page)).toHaveText(replaced);
+  await expect(page.getByText('Ходы 1 / 7')).toBeVisible();
   await menu(page).click();
+  await expect(page.getByLabel('Счётчик ходов')).toHaveValue('round');
+  await expect(page.getByLabel('Игроки')).toHaveValue('7');
+  await expect(page.locator('input:checked')).toHaveCount(1);
   await expect(page.getByText(/В запасе 28 карт/)).toBeVisible();
   await page.getByRole('button', { name: 'Закрыть' }).click();
   for (let i=0; i<6; i++) await plus.click();
@@ -83,6 +147,9 @@ test('замена не тратит ход, двойное нажатие, сч
     seen.add(await title(page).innerText());
   }
   expect(seen.size).toBe(30);
+  const last = await title(page).innerText();
+  await page.reload();
+  await expect(title(page)).toHaveText(last);
   await expect(page.getByText('Все задания показаны')).toBeVisible();
   await expect(reroll(page)).toBeDisabled();
   await page.waitForTimeout(360);
@@ -94,7 +161,7 @@ test('замена не тратит ход, двойное нажатие, сч
 
 test('все шесть тем, лёгкое движение и системный режим уменьшения движения', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.goto('/');
+  await openGame(page);
   const animations = new Set<string>();
   for (const key of topics) {
     await menu(page).click();
@@ -121,7 +188,7 @@ test('все шесть тем, лёгкое движение и системн�
 
 test('проверка размеров всех 180 заданий на телефонах, планшетах и компьютерах', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await openGame(page);
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const content = cards.map(c => ({ ...c, label: categories[c.category], people: participantLabel(c), time: durations[c.duration] }));
   const screens = [[320,568],[360,740],[375,667],[382,720],[390,844],[412,915],[768,1024],
@@ -161,6 +228,29 @@ test('неверная ссылка не запускает партию авт�
   await page.goto('/#room=bad');
   await expect(page.getByText(/Неверная ссылка/)).toBeVisible();
   await expect(page.locator('button')).toHaveCount(0);
-  await page.getByRole('link', { name: 'Своя партия' }).click();
-  await expect(reroll(page)).toBeEnabled();
+  await page.getByRole('link', { name: 'В меню' }).click();
+  await expect(page.getByRole('button', { name: 'Создать игру' })).toBeVisible();
+});
+
+test('при закрытом сканере позднее разрешение на камеру сразу освобождает поток', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: {
+        getUserMedia: () => new Promise(resolve => {
+          document.body.dataset.requested = 'yes';
+          window.addEventListener('grant', () => resolve({
+            getTracks: () => [{ stop() { document.body.dataset.stopped = 'yes'; } }],
+          }), { once: true });
+        }),
+      },
+    });
+  });
+  await page.getByText('Подключиться к игре').click();
+  await expect(page.locator('body')).toHaveAttribute('data-requested', 'yes');
+  await page.getByRole('button', { name: 'Закрыть' }).click();
+  await expect(page.locator('video')).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event('grant')));
+  await expect(page.locator('body')).toHaveAttribute('data-stopped', 'yes');
+  await expect(page.getByText('Подключиться к игре')).toBeVisible();
 });
