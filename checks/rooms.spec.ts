@@ -7,9 +7,7 @@ const deck = (p: Page) => p.getByRole('button', { name: 'Колода и нас�
 const close = (p: Page) => p.getByRole('button', { name: 'Закрыть' });
 const title = (p: Page) => p.locator('h1');
 
-async function invite(page: Page) {
-  await deck(page).click();
-  await page.getByRole('button', { name: 'Подключить зрителей' }).click();
+async function scan(page: Page) {
   const qr = page.locator('.invite > svg');
   await expect(qr).toBeVisible({ timeout: 20_000 });
   // Сканируем видимые пиксели экрана вместе с возможными перекрытиями.
@@ -19,8 +17,15 @@ async function invite(page: Page) {
   const url = new URL(link!);
   expect(url.origin).toBe(new URL(page.url()).origin);
   expect(parseLink(url.hash)).toBeTruthy();
-  await close(page).click();
   return url.href;
+}
+
+async function invite(page: Page) {
+  await deck(page).click();
+  await page.getByRole('button', { name: 'Подключить зрителей' }).click();
+  const link = await scan(page);
+  await close(page).click();
+  return link;
 }
 
 async function stop(page: Page) {
@@ -150,4 +155,34 @@ test('восстановление соединения зрителя и вед
   await expect(guest.getByText(/Задание № 3/)).toBeVisible();
   await stop(page);
   await guest.close();
+});
+
+test.describe('телефон с сенсорным экраном', () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 568 }, deviceScaleFactor: 2 });
+  test('QR-код при повороте экрана, ссылка для друга и смена карты по касанию', async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: async (value: string) => { document.body.dataset.copied = value; } },
+    }));
+    await page.goto('/');
+    const initial = await title(page).innerText();
+    await deck(page).tap();
+    await page.getByRole('button', { name: 'Подключить зрителей' }).tap();
+    const link = await scan(page);
+    for (const [width, height] of [[568,320],[844,390],[390,844],[320,568]]) {
+      await page.setViewportSize({ width, height });
+      const qr = page.locator('.invite > svg');
+      await expect(qr).toBeInViewport({ ratio: 1 });
+      expect(await scan(page)).toBe(link);
+      const box = await qr.boundingBox();
+      const text = await page.locator('.invite p').boundingBox();
+      expect(box!.y + box!.height <= text!.y + 1 || box!.x + box!.width <= text!.x + 1).toBe(true);
+    }
+    await page.getByRole('button', { name: 'Скопировать ссылку' }).tap();
+    await expect(page.getByRole('button', { name: 'Ссылка скопирована' })).toBeVisible();
+    await expect(page.locator('body')).toHaveAttribute('data-copied', link);
+    await close(page).tap();
+    await page.getByRole('button', { name: 'Новая карта' }).tap();
+    await expect(title(page)).not.toHaveText(initial);
+    await stop(page);
+  });
 });

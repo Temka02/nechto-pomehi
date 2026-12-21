@@ -34,3 +34,29 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium webkit firefox
       - run: npm run test:rooms
+
+  publish:
+    name: Firebase Hosting
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Temka02/nechto-pomehi'
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          project_id: nechto-pomehi
+          workload_identity_provider: projects/203074943314/locations/global/workloadIdentityPools/nechto-github/providers/actions
+          service_account: hosting-publisher@nechto-pomehi.iam.gserviceaccount.com
+      - run: npx firebase deploy --only hosting --project nechto-pomehi --non-interactive
